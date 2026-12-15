@@ -236,3 +236,22 @@ class TestGatewayIntegration:
         )
         assert limited.status_code == 429
         assert "Retry-After" in limited.headers
+
+    def test_dashboard_and_root_content_negotiation(self, gateway_client):
+        client, _, _, _, _ = gateway_client
+
+        # Browser Accept header on / returns HTML dashboard
+        html_resp = client.get("/", headers={"Accept": "text/html"})
+        assert html_resp.status_code == 200
+        assert "LLM Gateway" in html_resp.text
+        assert "Chat Playground" in html_resp.text
+
+        # Dedicated /dashboard route always returns HTML
+        dash_resp = client.get("/dashboard")
+        assert dash_resp.status_code == 200
+        assert "Provider Health" in dash_resp.text
+
+        # API client without text/html gets JSON metadata
+        json_resp = client.get("/", headers={"Accept": "application/json"})
+        assert json_resp.status_code == 200
+        assert json_resp.json()["service"] == "LLM Gateway"

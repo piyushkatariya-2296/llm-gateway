@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Gateway — Dashboard</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --orange: #ea580c;
+      --amber: #d97706;
+      --green: #059669;
+      --purple: #7c3aed;
+      --cyan: #0284c7;
+      --red: #dc2626;
+      --indigo: #6366f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    .top-stripe {
+      height: 3px;
+      width: 100%;
+      background: linear-gradient(
+        90deg,
+        #3b82f6 0%,
+        #3b82f6 32%,
+        #f97316 32%,
+        #f97316 58%,
+        #10b981 58%,
+        #10b981 80%,
+        #8b5cf6 80%,
+        #8b5cf6 100%
+      );
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 14px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+    }
+    .version {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13.5px;
+    }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 4px 0;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease;
+    }
+    nav a:hover { color: var(--text); }
+    nav a.active {
+      color: var(--text);
+      font-weight: 600;
+      border-bottom-color: var(--text);
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+    .api-key-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .api-key-wrap input {
+      width: 175px;
+      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .api-key-wrap input:focus {
+      border-color: var(--indigo);
+      background: #ffffff;
+    }
+    .status-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.healthy { background: var(--green); }
+    .dot.degraded { background: var(--amber); }
+    .dot.unhealthy { background: var(--red); }
+
+    main {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 34px 28px 48px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 56px;
+    }
+    @media (max-width: 960px) {
+      main {
+        grid-template-columns: 1fr;
+        gap: 36px;
+      }
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      color: var(--text);
+    }
+    .sample-row {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .sample-link {
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-weight: 500;
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .sample-blue { color: var(--blue); }
+    .sample-orange { color: var(--orange); }
+    .sample-amber { color: var(--amber); }
+
+    .field { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    select, textarea, input[type="number"] {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    select:focus, textarea:focus, input[type="number"]:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 4px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .hint code {
+      font-family: Consolas, "Courier New", monospace;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .btn-primary {
+      background: var(--indigo);
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary:hover { background: #4f46e5; }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+
+    .btn-refresh {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-refresh:hover { background: var(--surface); }
+
+    .response-area {
+      padding-top: 18px;
+    }
+    .response-status {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .response-text {
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+    .error-text { color: var(--red); }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .meta-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .mp-blue { color: var(--blue); border-color: #bfdbfe; background: #eff6ff; }
+    .mp-purple { color: var(--purple); border-color: #ddd6fe; background: #f5f3ff; }
+    .mp-cyan { color: var(--cyan); border-color: #bae6fd; background: #f0f9ff; }
+    .mp-amber { color: var(--amber); border-color: #fde68a; background: #fffbeb; }
+    .mp-green { color: var(--green); border-color: #a7f3d0; background: #ecfdf5; }
+    .mp-orange { color: var(--orange); border-color: #fed7aa; background: #fff7ed; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .section-head h2 { margin: 0; }
+
+    .provider-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin-bottom: 26px;
+    }
+    .provider-table th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .provider-table th:last-child,
+    .provider-table td:last-child {
+      text-align: right;
+    }
+    .provider-table td {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .sq {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      margin-right: 8px;
+    }
+    .sq-blue { background: var(--blue); }
+    .sq-orange { background: var(--orange); }
+
+    .subhead {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      color: var(--text);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 28px;
+      margin-bottom: 26px;
+    }
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+    .stat-label { color: var(--muted); }
+    .stat-val { font-weight: 700; }
+    .c-blue { color: var(--blue); }
+    .c-green { color: var(--green); }
+    .c-orange { color: var(--orange); }
+    .c-purple { color: var(--purple); }
+    .c-cyan { color: var(--cyan); }
+
+    .model-bar-row {
+      display: grid;
+      grid-template-columns: 185px 1fr 68px;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .bar-track {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill-0 { height: 100%; background: var(--blue); border-radius: 999px; }
+    .bar-fill-1 { height: 100%; background: var(--orange); border-radius: 999px; }
+    .bar-fill-2 { height: 100%; background: var(--green); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="top-stripe"></div>
+
+  <header>
+    <div class="header-inner">
+      <div class="header-left">
+        <div class="brand">
+          <span>LLM Gateway</span>
+          <span class="version">v0.1.0</span>
+        </div>
+        <nav>
+          <a href="/" class="active">Dashboard</a>
+          <a href="/docs" target="_blank">Swagger docs</a>
+          <a href="/health" target="_blank">Health JSON</a>
+        </nav>
+      </div>
+      <div class="header-right">
+        <div class="api-key-wrap">
+          <span>API key</span>
+          <input id="apiKeyInput" type="password" value="dev_gateway_key_12345" placeholder="Paste key" aria-label="Gateway API key" />
+        </div>
+        <div class="status-item"><span id="sysDot" class="dot"></span><span id="sysStatus">Checking...</span></div>
+        <div class="status-item"><span id="dbDot" class="dot"></span><span id="dbStatus">Database...</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Chat Playground</h2>
+      <div class="sample-row">
+        <span>Try a sample:</span>
+        <button class="sample-link sample-blue" onclick="useSample('Explain cloud load balancing in one sentence.')">short, Gemini</button>
+        <button class="sample-link sample-orange" onclick="useSample('Debug this Python async function that raises TimeoutError.')">debug code, Groq</button>
+        <button class="sample-link sample-amber" onclick="useSample('Compare monolithic and microservice architectures for a fast-growing SaaS backend across latency, fault isolation, observability, deployment speed, database ownership, and cloud infrastructure cost. '.repeat(3))">long prompt, Groq</button>
+      </div>
+
+      <div class="field">
+        <label for="modelSelect">Model or routing mode</label>
+        <select id="modelSelect">
+          <option value="auto">auto (routing rules from YAML)</option>
+          <option value="gemini-1.5-flash">gemini-1.5-flash (Gemini)</option>
+          <option value="gemini-1.5-pro">gemini-1.5-pro (Gemini)</option>
+          <option value="mixtral-8x7b-32768">mixtral-8x7b-32768 (Groq)</option>
+          <option value="llama3-70b-8192">llama3-70b-8192 (Groq)</option>
+        </select>
+      </div>
+
+      <div class="row-2 field">
+        <div>
+          <label for="maxTokensInput">Max tokens (optional)</label>
+          <input id="maxTokensInput" type="number" min="1" placeholder="256" />
+        </div>
+        <div>
+          <label for="tempInput">Temperature</label>
+          <input id="tempInput" type="number" min="0" max="2" step="0.1" value="0.7" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="promptInput">Prompt</label>
+        <textarea id="promptInput">Explain how circuit breakers improve LLM reliability.</textarea>
+      </div>
+
+      <div class="actions-row">
+        <span class="hint">Calls <code>POST /v1/chat</code> with your <code>X-API-Key</code></span>
+        <button id="sendBtn" class="btn-primary" onclick="sendChat()">Send request</button>
+      </div>
+
+      <div class="response-area">
+        <div id="responseStatus" class="response-status">No request sent yet</div>
+        <div id="responseText" class="response-text">Send a request to see which provider answers, how long it took, and what it cost.</div>
+        <div id="metaPills" class="meta-pills"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Provider Health</h2>
+        <button class="btn-refresh" onclick="refreshAll()">Refresh</button>
+      </div>
+
+      <table class="provider-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Circuit breaker</th>
+            <th>Avg latency</th>
+          </tr>
+        </thead>
+        <tbody id="providersBody">
+          <tr><td colspan="3" class="hint">Loading providers...</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="subhead">Last 24 hours</h3>
+      <div class="stats-grid">
+        <div class="stat-row">
+          <span class="stat-label">Requests</span>
+          <span id="totalRequests" class="stat-val c-blue">--</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Success rate</span>
+          <span id="successRate" class="stat-val c-green">--</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Avg latency</span>
+          <span id="avgLatency" class="stat-val c-orange">--</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">95th percentile</span>
+          <span id="p95Latency" class="stat-val c-purple">--</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Estimated cost</span>
+          <span id="totalCost" class="stat-val c-cyan">--</span>
+        </div>
+      </div>
+
+      <h3 class="subhead">Average latency by model</h3>
+      <div id="latencyChart">
+        <div class="hint">Loading telemetry...</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const savedKey = localStorage.getItem("llm_gateway_api_key");
+    if (savedKey) apiKeyInput.value = savedKey;
+    apiKeyInput.addEventListener("change", () => {
+      localStorage.setItem("llm_gateway_api_key", apiKeyInput.value.trim());
+      loadStats();
+    });
+
+    function useSample(text) {
+      document.getElementById("promptInput").value = text;
+      document.getElementById("modelSelect").value = "auto";
+    }
+
+    function getHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-API-Key": apiKeyInput.value.trim()
+      };
+    }
+
+    function formatCircuitLabel(state) {
+      if (state === "closed") return "Closed, taking traffic";
+      if (state === "half_open") return "Half-open, testing";
+      if (state === "open") return "Open, skipped";
+      return state || "Unknown";
+    }
+
+    let cachedHealth = null;
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        cachedHealth = await res.json();
+
+        const sysDot = document.getElementById("sysDot");
+        const sysStatus = document.getElementById("sysStatus");
+        sysDot.className = "dot " + (cachedHealth.status || "unhealthy");
+        sysStatus.textContent = "System " + (cachedHealth.status || "unknown");
+
+        const dbDot = document.getElementById("dbDot");
+        const dbStatus = document.getElementById("dbStatus");
+        dbDot.className = "dot " + (cachedHealth.database === "connected" ? "healthy" : "unhealthy");
+        dbStatus.textContent = cachedHealth.database === "connected" ? "Database connected" : "Database " + cachedHealth.database;
+
+        renderProviders(null);
+      } catch (err) {
+        document.getElementById("sysStatus").textContent = "System offline";
+      }
+    }
+
+    function renderProviders(perModel) {
+      const tbody = document.getElementById("providersBody");
+      const providers = (cachedHealth && cachedHealth.providers) || {};
+      const entries = Object.entries(providers);
+      if (!entries.length) {
+        tbody.innerHTML = `<tr><td colspan="3" class="hint">No providers found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = entries.map(([name, info]) => {
+        const sqClass = name.toLowerCase().includes("groq") ? "sq-orange" : "sq-blue";
+        const label = name[0].toUpperCase() + name.slice(1);
+        let latText = "-";
+        if (perModel) {
+          const matching = Object.entries(perModel).filter(([k]) => k.startsWith(name + "/") && perModel[k].avg_latency_ms > 0);
+          if (matching.length) {
+            const avg = matching.reduce((acc, [, v]) => acc + v.avg_latency_ms, 0) / matching.length;
+            latText = `${Math.round(avg).toLocaleString()} ms`;
+          }
+        }
+        return `
+          <tr>
+            <td><span class="sq ${sqClass}"></span><strong>${label}</strong></td>
+            <td><span class="dot ${info.status || "unhealthy"}" style="display:inline-block;margin-right:7px;"></span>${formatCircuitLabel(info.circuit_state)}</td>
+            <td><strong>${latText}</strong></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch("/v1/stats?hours=24", { headers: getHeaders() });
+        if (!res.ok) {
+          document.getElementById("latencyChart").innerHTML =
+            `<div class="error-text">Unable to reach /v1/stats (HTTP ${res.status}). Check your API key.</div>`;
+          return;
+        }
+        const data = await res.json();
+        const overall = data.overall || {};
+        const perModel = data.per_model || {};
+
+        document.getElementById("totalRequests").textContent = `${overall.total_requests || 0}`;
+        document.getElementById("successRate").textContent = `${((overall.success_rate || 0) * 100).toFixed(1)}%`;
+        document.getElementById("avgLatency").textContent = `${Math.round(overall.avg_latency_ms || 0).toLocaleString()} ms`;
+        const p95Values = Object.values(perModel).map(m => m.p95_latency_ms || 0);
+        const maxP95 = p95Values.length ? Math.max(...p95Values) : 0;
+        document.getElementById("p95Latency").textContent = `${Math.round(maxP95).toLocaleString()} ms`;
+        document.getElementById("totalCost").textContent = `$${(overall.total_cost_usd || 0).toFixed(4)}`;
+
+        renderProviders(perModel);
+
+        const chart = document.getElementById("latencyChart");
+        const entries = Object.entries(perModel);
+        if (!entries.length) {
+          chart.innerHTML = `<div class="hint">No requests logged in the last 24 hours yet.</div>`;
+          return;
+        }
+        const maxLat = Math.max(...entries.map(([, m]) => m.avg_latency_ms || 1), 1);
+        chart.innerHTML = entries.map(([modelKey, m], idx) => {
+          const lat = m.avg_latency_ms || 0;
+          const pct = lat > 0 ? Math.max(4, Math.round((lat / maxLat) * 100)) : 0;
+          return `
+            <div class="model-bar-row">
+              <div title="${modelKey}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${modelKey}</div>
+              <div class="bar-track"><div class="bar-fill-${idx % 3}" style="width:${pct}%"></div></div>
+              <div style="text-align:right;font-weight:600;">${Math.round(lat).toLocaleString()} ms</div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        document.getElementById("latencyChart").innerHTML = `<div class="error-text">Failed to load telemetry.</div>`;
+      }
+    }
+
+    async function sendChat() {
+      const btn = document.getElementById("sendBtn");
+      const statusEl = document.getElementById("responseStatus");
+      const respText = document.getElementById("responseText");
+      const pills = document.getElementById("metaPills");
+      const prompt = document.getElementById("promptInput").value.trim();
+      if (!prompt) return;
+
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      statusEl.textContent = "Sending request...";
+      respText.className = "response-text";
+      respText.textContent = "Waiting for provider response...";
+      pills.innerHTML = "";
+
+      const payload = {
+        messages: [{ role: "user", content: prompt }],
+        model: document.getElementById("modelSelect").value,
+        temperature: parseFloat(document.getElementById("tempInput").value || "0.7")
+      };
+      const maxTokens = document.getElementById("maxTokensInput").value;
+      if (maxTokens) payload.max_tokens = parseInt(maxTokens, 10);
+
+      try {
+        const res = await fetch("/v1/chat", {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `HTTP ${res.status} error`;
+          respText.className = "response-text error-text";
+          respText.textContent = data.detail || JSON.stringify(data);
+        } else {
+          statusEl.textContent = "Response received";
+          respText.textContent = data.reply;
+          pills.innerHTML = `
+            <span class="meta-pill mp-blue">Provider: ${data.provider}</span>
+            <span class="meta-pill mp-purple">Model: ${data.model}</span>
+            <span class="meta-pill mp-cyan">Latency: ${data.latency_ms.toFixed(1)} ms</span>
+            <span class="meta-pill mp-amber">Tokens: ${data.input_tokens} in / ${data.output_tokens} out</span>
+            <span class="meta-pill mp-green">Cost: $${data.estimated_cost_usd.toFixed(6)}</span>
+            <span class="meta-pill mp-orange">Fallback: ${data.fallback_used ? "Yes" : "No"}</span>
+          `;
+        }
+      } catch (err) {
+        statusEl.textContent = "Network error";
+        respText.className = "response-text error-text";
+        respText.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send request";
+        refreshAll();
+      }
+    }
+
+    async function refreshAll() {
+      await loadHealth();
+      await loadStats();
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

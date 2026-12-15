@@ -2,9 +2,11 @@
 
 import sys
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator, Dict
-from fastapi import FastAPI
+from pathlib import Path
+from typing import Any, AsyncIterator, Dict, Union
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.config.loader import load_config, get_api_key
 from app.models.config import ProviderConfig
@@ -167,17 +169,37 @@ app.include_router(stats.router)
 app.include_router(health.router)
 
 
-@app.get("/")
-async def root() -> Dict[str, Any]:
-    """Root endpoint."""
-    return {
+DASHBOARD_HTML_PATH = Path(__file__).resolve().parent / "static" / "dashboard.html"
+
+
+def _load_dashboard_html() -> str:
+    """Load the bundled dashboard HTML file."""
+    return DASHBOARD_HTML_PATH.read_text(encoding="utf-8")
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def dashboard() -> HTMLResponse:
+    """Serve the interactive LLM Gateway web dashboard."""
+    return HTMLResponse(content=_load_dashboard_html())
+
+
+@app.get("/", response_model=None)
+async def root(request: Request) -> Union[HTMLResponse, JSONResponse]:
+    """Root endpoint: serves the dashboard to browsers and service metadata to API clients."""
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept and DASHBOARD_HTML_PATH.exists():
+        return HTMLResponse(content=_load_dashboard_html())
+
+    payload: Dict[str, Any] = {
         "service": "LLM Gateway",
         "version": "0.1.0",
         "status": "running",
         "endpoints": {
+            "dashboard": "GET /dashboard",
             "chat": "POST /v1/chat",
             "stats": "GET /v1/stats",
             "health": "GET /health",
             "docs": "GET /docs",
         },
     }
+    return JSONResponse(content=payload)
