@@ -1,0 +1,68 @@
+# LLM Gateway Configuration
+# Secrets (API keys) are read from environment variables (.env) via api_key_env.
+
+providers:
+  # Primary provider: Google Gemini (free tier)
+  - name: "gemini"
+    type: "gemini"                  # Built-in Gemini provider adapter
+    api_key_env: "GEMINI_API_KEY"   # Env var holding the Gemini API key
+    models:
+      - "gemini-1.5-flash"
+      - "gemini-1.5-pro"
+    timeout: 30                     # Per-request HTTP timeout (seconds)
+    max_retries: 3                  # Max retries with exponential backoff + jitter
+    cost_per_1k_input: 0.0          # Free tier ($/1K input tokens)
+    cost_per_1k_output: 0.0         # Free tier ($/1K output tokens)
+
+  # Fallback/stronger provider: Groq (OpenAI-compatible API)
+  - name: "groq"
+    type: "openai_compatible"       # Works with Groq, OpenRouter, Together, vLLM, etc.
+    base_url: "https://api.groq.com/openai/v1"
+    api_key_env: "GROQ_API_KEY"     # Env var holding the Groq API key
+    models:
+      - "mixtral-8x7b-32768"
+      - "llama3-70b-8192"
+    timeout: 30
+    max_retries: 3
+    cost_per_1k_input: 0.0001       # Approximate Groq pricing ($/1K input tokens)
+    cost_per_1k_output: 0.0002      # Approximate Groq pricing ($/1K output tokens)
+
+routing_rules:
+  # Code-related queries go to Groq (more capable for code)
+  - priority: 1
+    condition:
+      keywords: ["code", "function", "class", "bug", "error", "debug"]
+    provider: "groq"
+    model: "mixtral-8x7b-32768"
+
+  # Long or complex prompts go to Groq Mixtral (more capable)
+  - priority: 2
+    condition:
+      min_length: 500
+    provider: "groq"
+    model: "mixtral-8x7b-32768"
+
+  # Simple/short prompts go to Gemini Flash (faster, cheaper)
+  - priority: 3
+    condition:
+      max_length: 500
+    provider: "gemini"
+    model: "gemini-1.5-flash"
+
+  # Default fallback: Gemini Flash
+  - priority: 999
+    condition: {}
+    provider: "gemini"
+    model: "gemini-1.5-flash"
+
+circuit_breaker:
+  failure_threshold: 5  # Open circuit after 5 consecutive failures
+  cooldown_seconds: 60  # Wait 60 seconds before trying again
+  success_threshold: 2  # Need 2 successes to fully close circuit
+
+rate_limit:
+  enabled: true
+  requests_per_minute: 60
+
+database_url: "sqlite:///./gateway.db"
+log_level: "INFO"

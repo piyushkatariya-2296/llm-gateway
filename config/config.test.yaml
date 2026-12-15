@@ -1,0 +1,61 @@
+# Test configuration for LLM Gateway (used by pytest)
+
+providers:
+  - name: "gemini"
+    type: "gemini"
+    api_key_env: "GEMINI_API_KEY"
+    models:
+      - "gemini-1.5-flash"
+      - "gemini-1.5-pro"
+    timeout: 5
+    max_retries: 2
+    cost_per_1k_input: 0.0
+    cost_per_1k_output: 0.0
+
+  - name: "groq"
+    type: "openai_compatible"
+    base_url: "https://api.groq.com/openai/v1"
+    api_key_env: "GROQ_API_KEY"
+    models:
+      - "mixtral-8x7b-32768"
+      - "llama3-70b-8192"
+    timeout: 5
+    max_retries: 2
+    cost_per_1k_input: 0.0001
+    cost_per_1k_output: 0.0002
+
+routing_rules:
+  - priority: 1
+    condition:
+      keywords: ["code", "function", "class", "bug", "error", "debug"]
+    provider: "groq"
+    model: "mixtral-8x7b-32768"
+
+  - priority: 2
+    condition:
+      min_length: 500
+    provider: "groq"
+    model: "mixtral-8x7b-32768"
+
+  - priority: 3
+    condition:
+      max_length: 500
+    provider: "gemini"
+    model: "gemini-1.5-flash"
+
+  - priority: 999
+    condition: {}
+    provider: "gemini"
+    model: "gemini-1.5-flash"
+
+circuit_breaker:
+  failure_threshold: 3
+  cooldown_seconds: 30
+  success_threshold: 2
+
+rate_limit:
+  enabled: true
+  requests_per_minute: 10
+
+database_url: "sqlite:///:memory:"
+log_level: "INFO"
